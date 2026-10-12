@@ -10,6 +10,7 @@ import { Login } from "./pages/Login/Login";
 import { Layout } from "./components/Layout/Layout";
 import { authService } from "./services/auth.service";
 import Erro from "./pages/Erro/Erro";
+import { ConfigProvider } from "antd";
 
 function App() {
   const router = createBrowserRouter([
@@ -30,7 +31,7 @@ function App() {
           }
         }
         return null;
-      }
+      },
     },
     {
       path: "/",
@@ -68,14 +69,49 @@ function App() {
         },
         {
           path: "/erro",
-          element: <Erro/>
-        }
+          element: <Erro />,
+        },
       ],
     },
   ]);
   return (
     <>
-      <RouterProvider router={router} />
+      <ConfigProvider
+        theme={{
+          components: {
+            Button: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            Input: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            Select: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            Checkbox: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            Radio: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            Switch: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            },
+            InputNumber: {
+              colorPrimary: "#143e2e",
+              colorPrimaryHover: "#227958",
+            }, 
+          },
+        }}
+      >
+        <RouterProvider router={router} />
+      </ConfigProvider>
     </>
   );
 }
