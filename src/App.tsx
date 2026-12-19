@@ -11,6 +11,7 @@ import { Layout } from "./components/Layout/Layout";
 import { authService } from "./services/auth.service";
 import Erro from "./pages/Erro/Erro";
 import { ConfigProvider } from "antd";
+import { ColdList } from "./pages/ColdList/ColdList";
 
 function App() {
   const router = createBrowserRouter([
@@ -62,6 +63,10 @@ function App() {
         {
           path: "/home",
           element: <Home></Home>,
+        },
+        {
+          path: "/lista-fria",
+          element: <ColdList></ColdList>,
         },
         {
           path: "*",

@@ -19,9 +19,9 @@ export const Header = () => {
             <LayoutDashboard strokeWidth={1.5} />
             <button>Home</button>
           </Link>
-          <Link to="/lista-fria" className="disabled" onClick={(e) => {e.preventDefault()}}>
+          <Link to="/lista-fria">
             <Snowflake strokeWidth={1.5} />
-            <button disabled>Lista fria</button>
+            <button>Lista fria</button>
           </Link>
           <Link to="/imoveis" className="disabled" onClick={(e) => {e.preventDefault()}}>
             <Building2 strokeWidth={1.5} />

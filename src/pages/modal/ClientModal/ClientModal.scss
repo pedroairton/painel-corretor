@@ -1,3 +1,31 @@
+// ✅ Confirm de transferência para Lista Fria (global, pois renderiza no body)
+.modal-lista-fria {
+  .ant-modal-content {
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .ant-modal-confirm-title {
+    font-weight: 600;
+    color: #08060d;
+  }
+
+  .ant-modal-confirm-body {
+    .ant-modal-confirm-content {
+      color: #6b6375;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      margin-top: 0.5rem;
+    }
+  }
+
+  .ant-modal-confirm-btns {
+    button {
+      border-radius: 8px;
+      transition: 0.3s ease;
+    }
+  }
+}
 form {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 import "./ContactModal.scss";
 import { Form, Input, Modal, Select } from "antd";
+import { Snowflake } from "lucide-react";
 import type { Contact } from "../../../models/contact.model";
-import "./ContactModal.scss";
 import { useEffect, useState } from "react";
 import { apiService } from "../../../services/api.service";
 import type { Client } from "../../../models/client.model";
@@ -13,6 +13,7 @@ interface ContactModalProps {
   contactData: Contact | null;
   clientData: Client | null;
 }
+
 interface ContactFormValues {
   contact_type: string;
   contact_date: string;
@@ -20,6 +21,13 @@ interface ContactFormValues {
   feedback: string;
   interest_status_after: string;
 }
+
+// ✅ Helper para extrair o valor do status (objeto ou string)
+const getInterestValue = (status: any): string | undefined => {
+  if (!status) return undefined;
+  return typeof status === "object" ? status.value : status;
+};
+
 export default function ContactModal({
   open,
   onCancel,
@@ -28,14 +36,17 @@ export default function ContactModal({
 }: ContactModalProps) {
   const [form] = Form.useForm<ContactFormValues>();
   const [confirmLoading, setConfirmLoading] = useState(false);
-
   const isEditing = !!contactData;
+
+  // ✅ Verifica se o contato já estava "Sem interesse" antes desta edição
+  const wasAlreadyNoInterest =
+    isEditing &&
+    getInterestValue(contactData?.interest_status_after) === "no_interest";
 
   useEffect(() => {
     if (!open) {
       return;
     }
-
     if (contactData) {
       form.setFieldsValue({
         contact_type:
@@ -55,58 +66,77 @@ export default function ContactModal({
     }
   }, [open, contactData]);
 
-  const handleFinish = async (values: ContactFormValues) => {
-    const payload = {
-      ...values,
-    };
+  // ✅ Submit extraído para ser chamado diretamente ou após o confirm
+  const submitContact = async (values: ContactFormValues) => {
+    const payload = { ...values };
+
     setConfirmLoading(true);
+
     if (!clientData?.id) {
       alert("Cliente não encontrado.");
+      setConfirmLoading(false);
       return;
     }
-    if (isEditing) {
-      // editar
-      if (!contactData?.id) {
-        alert("Erro ao editar contato.");
-        return;
-      }
-      try {
+
+    try {
+      if (isEditing) {
+        if (!contactData?.id) {
+          alert("Erro ao editar contato.");
+          return;
+        }
+        // ✅ CORRIGIDO: passar contactData.id (não clientData.id)
         const response = await apiService.updateContact(
-          clientData?.id,
+          contactData.id,
           payload,
         );
         console.log(response);
         alert("Contato editado com sucesso.");
-      } catch (error) {
-        console.error("Error ao editar contato:", error);
-        alert("Erro ao editar contato.");
-      } finally {
-        setConfirmLoading(false);
-        onCancel();
-      }
-    } else {
-      // cadastrar
-      try {
-        const response = await apiService.createContact(
-          clientData?.id,
-          payload,
-        );
+      } else {
+        const response = await apiService.createContact(clientData.id, payload);
         console.log(response);
         alert("Contato cadastrado com sucesso.");
-      } catch (error) {
-        console.error("Error ao cadastrar contato:", error);
-        alert("Erro ao cadastrar contato.");
-      } finally {
-        setConfirmLoading(false);
-        onCancel();
       }
+      onCancel();
+    } catch (error) {
+      console.error("Erro ao salvar contato:", error);
+      alert("Erro ao salvar contato.");
+    } finally {
+      setConfirmLoading(false);
     }
+  };
+
+  const handleFinish = async (values: ContactFormValues) => {
+    // ✅ Se selecionou "Sem interesse" (e não estava assim antes), avisa sobre a Lista Fria
+    if (
+      values.interest_status_after === "no_interest" &&
+      !wasAlreadyNoInterest
+    ) {
+      Modal.confirm({
+        title: "Transferir para a Lista Fria",
+        className: "modal-lista-fria",
+        icon: <Snowflake size={22} color="#0f6b6f" />,
+        content:
+          "O status de interesse foi definido como “Sem interesse”. Ao confirmar, este cliente será transferido para a Lista Fria. Deseja continuar?",
+        okText: "Confirmar",
+        cancelText: "Cancelar",
+        okButtonProps: {
+          style: { backgroundColor: "#143e2e", borderColor: "#143e2e" },
+        },
+        onOk: async () => {
+          await submitContact(values);
+        },
+      });
+      return;
+    }
+
+    await submitContact(values);
   };
 
   const handleCancel = () => {
     form.resetFields();
     onCancel();
   };
+
   return (
     <Modal
       title={isEditing ? "Editar Contato" : "Novo Contato"}
@@ -139,29 +169,15 @@ export default function ContactModal({
             placeholder="Selecione um tipo de contato"
             allowClear
             options={[
-              {
-                value: "call",
-                label: "Ligação",
-              },
-              {
-                value: "whatsapp",
-                label: "Whatsapp",
-              },
-              {
-                value: "meeting",
-                label: "Reunião",
-              },
-              {
-                value: "email",
-                label: "E-mail",
-              },
-              {
-                value: "other",
-                label: "Outro",
-              },
+              { value: "call", label: "Ligação" },
+              { value: "whatsapp", label: "Whatsapp" },
+              { value: "meeting", label: "Reunião" },
+              { value: "email", label: "E-mail" },
+              { value: "other", label: "Outro" },
             ]}
           ></Select>
         </Form.Item>
+
         <Form.Item
           style={{ marginBottom: 0 }}
           label="Data do Contato"
@@ -175,6 +191,7 @@ export default function ContactModal({
         >
           <Input type="date" />
         </Form.Item>
+
         <Form.Item
           style={{ marginBottom: 0 }}
           label="Resultado do Contato"
@@ -190,32 +207,19 @@ export default function ContactModal({
             placeholder="Selecione um resultado"
             allowClear
             options={[
-              {
-                value: "answered",
-                label: "Atenteu",
-              },
-              {
-                value: "not_answered",
-                label: "Não Atenteu",
-              },
-              {
-                value: "call_later",
-                label: "Retornar depois",
-              },
-              {
-                value: "visit_scheduled",
-                label: "Visita Agendada",
-              },
-              {
-                value: "closed_deal",
-                label: "Negócio fechado",
-              },
+              { value: "answered", label: "Atendeu" },
+              { value: "not_answered", label: "Não Atendeu" },
+              { value: "call_later", label: "Retornar depois" },
+              { value: "visit_scheduled", label: "Visita Agendada" },
+              { value: "closed_deal", label: "Negócio fechado" },
             ]}
           ></Select>
         </Form.Item>
+
         <Form.Item style={{ marginBottom: 0 }} label="Feedback" name="feedback">
           <Input.TextArea />
         </Form.Item>
+
         <div className="exemplos">
           {examples.map((example: string, index: number) => (
             <div
@@ -227,6 +231,7 @@ export default function ContactModal({
             </div>
           ))}
         </div>
+
         <Form.Item
           style={{ marginBottom: 0 }}
           label="Status do Interesse"
@@ -242,26 +247,11 @@ export default function ContactModal({
             placeholder="Selecione um status"
             allowClear
             options={[
-              {
-                label: "Muito interessado",
-                value: "very_interested",
-              },
-              {
-                label: "Interesse moderado",
-                value: "moderated_interest",
-              },
-              {
-                label: "Pouco interesse",
-                value: "low_interest",
-              },
-              {
-                label: "Sem interesse",
-                value: "no_interest",
-              },
-              {
-                label: "Negócio fechado",
-                value: "closed_deal",
-              },
+              { label: "Muito interessado", value: "very_interested" },
+              { label: "Interesse moderado", value: "moderated_interest" },
+              { label: "Pouco interesse", value: "low_interest" },
+              { label: "Sem interesse", value: "no_interest" },
+              { label: "Negócio fechado", value: "closed_deal" },
             ]}
           ></Select>
         </Form.Item>
