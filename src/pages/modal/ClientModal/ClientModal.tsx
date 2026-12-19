@@ -1,6 +1,7 @@
 import "./ClientModal.scss";
 import { useEffect, useState } from "react";
 import { Form, Input, InputNumber, Modal, Select, Switch } from "antd";
+import { Snowflake } from "lucide-react";
 import type { Client } from "../../../models/client.model";
 import { apiService } from "../../../services/api.service";
 
@@ -27,15 +28,12 @@ interface ClientFormValues {
 
 const formatPhone = (value: string): string => {
   const numbers = value.replace(/\D/g, "").slice(0, 11);
-
   if (numbers.length <= 2) {
     return numbers.length ? `(${numbers}` : "";
   }
-
   if (numbers.length <= 7) {
     return `(${numbers.slice(0, 2)}) ${numbers.slice(2)}`;
   }
-
   return `(${numbers.slice(0, 2)}) ${numbers.slice(2, 7)}-${numbers.slice(7)}`;
 };
 
@@ -43,19 +41,15 @@ const parseCurrency = (value?: string | number): number | undefined => {
   if (value === undefined || value === null || value === "") {
     return undefined;
   }
-
   if (typeof value === "number") {
     return value;
   }
-
   const normalized = value
     .replace(/\s/g, "")
     .replace("R$", "")
     .replace(/\./g, "")
     .replace(",", ".");
-
   const number = Number(normalized);
-
   return Number.isNaN(number) ? undefined : number;
 };
 
@@ -63,17 +57,20 @@ const formatCurrency = (value?: string | number): string => {
   if (value === undefined || value === null || value === "") {
     return "";
   }
-
   const number = typeof value === "number" ? value : parseCurrency(value);
-
   if (number === undefined) {
     return "";
   }
-
   return number.toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+};
+
+// ✅ Helper para extrair o valor do status (pode vir como objeto { value, label } ou string)
+const getInterestValue = (status: any): string | undefined => {
+  if (!status) return undefined;
+  return typeof status === "object" ? status.value : status;
 };
 
 export default function ClientModal({
@@ -83,14 +80,17 @@ export default function ClientModal({
 }: ClientModalProps) {
   const [form] = Form.useForm<ClientFormValues>();
   const [confirmLoading, setConfirmLoading] = useState(false);
-
   const isEditing = !!clientData;
+
+  // ✅ Verifica se o cliente já estava "Sem interesse" antes desta edição
+  const wasAlreadyNoInterest =
+    isEditing &&
+    getInterestValue(clientData?.interest_status) === "no_interest";
 
   useEffect(() => {
     if (!open) {
       return;
     }
-
     if (clientData) {
       form.setFieldsValue({
         name: clientData.name ?? "",
@@ -111,7 +111,6 @@ export default function ClientModal({
       });
     } else {
       form.resetFields();
-
       form.setFieldsValue({
         has_property: false,
         has_children: false,
@@ -120,52 +119,61 @@ export default function ClientModal({
     }
   }, [clientData, open, form]);
 
-  const handleFinish = async (values: ClientFormValues) => {
+  // ✅ Submit extraído para ser chamado diretamente ou após o confirm
+  const submitClient = async (values: ClientFormValues) => {
     const payload = {
       ...values,
-
       phone: values.phone.replace(/\D/g, ""),
-
       income: values.income !== null ? values.income : undefined,
     };
 
-    // console.log(payload);
     setConfirmLoading(true);
 
-    if (isEditing) {
-      // editar
-      if (!clientData?.id) {
-        alert("Erro ao editar cliente.");
-        return;
-      }
-      try {
-        const response = await apiService.updateClient(clientData?.id, payload);
+    try {
+      if (isEditing) {
+        if (!clientData?.id) {
+          alert("Erro ao editar cliente.");
+          return;
+        }
+        const response = await apiService.updateClient(clientData.id, payload);
         console.log(response);
         alert("Cliente editado com sucesso.");
-      } catch (error) {
-        console.error("Error ao editar cliente:", error);
-        alert("Erro ao editar cliente.");
-      } finally {
-        setConfirmLoading(false);
-        onCancel();
-      }
-    } else {
-      // cadastrar
-      try {
+      } else {
         const response = await apiService.createClient(payload);
         console.log(response);
         alert("Cliente cadastrado com sucesso.");
-      } catch (error) {
-        console.error("Error ao cadastrar cliente:", error);
-        alert("Erro ao cadastrar cliente.");
-      } finally {
-        setConfirmLoading(false);
-        onCancel();
       }
+      onCancel();
+    } catch (error) {
+      console.error("Erro ao salvar cliente:", error);
+      alert("Erro ao salvar cliente.");
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const handleFinish = async (values: ClientFormValues) => {
+    // ✅ Se selecionou "Sem interesse" (e não estava assim antes), avisa sobre a Lista Fria
+    if (values.interest_status === "no_interest" && !wasAlreadyNoInterest) {
+      Modal.confirm({
+        title: "Transferir para a Lista Fria",
+        className: "modal-lista-fria",
+        icon: <Snowflake size={22} color="#0f6b6f" />,
+        content:
+          "O status de interesse foi definido como “Sem interesse”. Ao confirmar, este cliente será transferido para a Lista Fria. Deseja continuar?",
+        okText: "Confirmar",
+        cancelText: "Cancelar",
+        okButtonProps: {
+          style: { backgroundColor: "#143e2e", borderColor: "#143e2e" },
+        },
+        onOk: async () => {
+          await submitClient(values);
+        },
+      });
+      return;
     }
 
-    // setConfirmLoading(false);
-    // onCancel();
+    await submitClient(values);
   };
 
   const handleCancel = () => {
@@ -230,7 +238,6 @@ export default function ClientModal({
               maxLength={15}
               onChange={(event) => {
                 const formatted = formatPhone(event.target.value);
-
                 form.setFieldValue("phone", formatted);
               }}
             />
@@ -250,7 +257,6 @@ export default function ClientModal({
           >
             <Input type="email" placeholder="email@exemplo.com" />
           </Form.Item>
-
           <Form.Item style={{ marginBottom: 0 }} label="Renda" name="income">
             <InputNumber
               style={{ width: "100%" }}
@@ -263,7 +269,6 @@ export default function ClientModal({
                 if (value === undefined || value === null) {
                   return "";
                 }
-
                 return formatCurrency(value);
               }}
               parser={(displayValue: string | undefined) => {
@@ -290,7 +295,6 @@ export default function ClientModal({
             <Switch />
           </Form.Item>
         </div>
-
         <Form.Item
           style={{ marginBottom: 0 }}
           label="Necessidades"
@@ -311,30 +315,14 @@ export default function ClientModal({
               placeholder="Selecione o estado civil"
               allowClear
               options={[
-                {
-                  label: "Solteiro",
-                  value: "single",
-                },
-                {
-                  label: "Casado",
-                  value: "married",
-                },
-                {
-                  label: "Divorciado",
-                  value: "divorced",
-                },
-                {
-                  label: "Viúvo",
-                  value: "widowed",
-                },
-                {
-                  label: "União Estável",
-                  value: "stable_union",
-                },
+                { label: "Solteiro", value: "single" },
+                { label: "Casado", value: "married" },
+                { label: "Divorciado", value: "divorced" },
+                { label: "Viúvo", value: "widowed" },
+                { label: "União Estável", value: "stable_union" },
               ]}
             />
           </Form.Item>
-
           <Form.Item
             style={{ marginBottom: 0 }}
             label="Possui filhos?"
@@ -359,30 +347,14 @@ export default function ClientModal({
             <Select
               placeholder="Selecione o status"
               options={[
-                {
-                  label: "Muito interessado",
-                  value: "very_interested",
-                },
-                {
-                  label: "Interesse moderado",
-                  value: "moderated_interest",
-                },
-                {
-                  label: "Pouco interesse",
-                  value: "low_interest",
-                },
-                {
-                  label: "Sem interesse",
-                  value: "no_interest",
-                },
-                {
-                  label: "Negócio fechado",
-                  value: "closed_deal",
-                },
+                { label: "Muito interessado", value: "very_interested" },
+                { label: "Interesse moderado", value: "moderated_interest" },
+                { label: "Pouco interesse", value: "low_interest" },
+                { label: "Sem interesse", value: "no_interest" },
+                { label: "Negócio fechado", value: "closed_deal" },
               ]}
             />
           </Form.Item>
-
           <Form.Item
             style={{ marginBottom: 0 }}
             label="Prioridade"
@@ -396,31 +368,15 @@ export default function ClientModal({
           >
             <Select
               options={[
-                {
-                  label: "⭐",
-                  value: 1,
-                },
-                {
-                  label: "⭐⭐",
-                  value: 2,
-                },
-                {
-                  label: "⭐⭐⭐",
-                  value: 3,
-                },
-                {
-                  label: "⭐⭐⭐⭐",
-                  value: 4,
-                },
-                {
-                  label: "⭐⭐⭐⭐⭐",
-                  value: 5,
-                },
+                { label: "⭐", value: 1 },
+                { label: "⭐⭐", value: 2 },
+                { label: "⭐⭐⭐", value: 3 },
+                { label: "⭐⭐⭐⭐", value: 4 },
+                { label: "⭐⭐⭐⭐⭐", value: 5 },
               ]}
             />
           </Form.Item>
         </div>
-
         <Form.Item style={{ marginBottom: 0 }} label="Observações" name="notes">
           <Input.TextArea placeholder="Observações adicionais" rows={4} />
         </Form.Item>

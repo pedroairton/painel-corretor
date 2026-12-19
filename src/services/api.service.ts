@@ -1,8 +1,13 @@
 import apiClient from "./api.client";
 
 export const apiService = {
-  getClients: async (params?: any) => {
-    const response = await apiClient.get("/clients", { params });
+  getClients: async (params?: any, excludeCold: boolean = true) => {
+    const response = await apiClient.get("/clients", {
+      params: {
+        ...params,
+        exclude_cold: excludeCold,
+      },
+    });
     return response.data;
   },
   createClient: async (data: any) => {
